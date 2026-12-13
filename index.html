@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Awaaz Studio</title>
+<style>
+body{margin:0;background:#0e0c18;color:#f1eefc;font:16px system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px}
+textarea,select,button,a.btn{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:#19162a;border:1px solid #3a3458;border-radius:14px;padding:13px;margin-top:6px}
+label{display:block;margin-top:16px}input{width:100%;accent-color:#9a77ff}
+button{background:#7c4dff;font-weight:700;cursor:pointer;margin-top:20px}button:disabled{opacity:.6}
+a.btn{display:block;text-align:center;text-decoration:none}audio{width:100%;margin-top:16px}
+</style>
+<main>
+<h1>🎙️ Awaaz Studio</h1><p>Text se natural awaaz, MP3 download ke saath.</p>
+<label for="text">Text <small id="count"></small></label><textarea id="text" rows="8" maxlength="{{ limit }}" placeholder="Yahan likhiye..."></textarea>
+<label for="voice">Voice</label><select id="voice">{% for k,v in voices.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+<label for="rate">Speed</label><input id="rate" type="range" min="-50" max="50" value="-10">
+<label for="pitch">Pitch</label><input id="pitch" type="range" min="-50" max="50" value="-5">
+<button id="go">Generate voice</button>
+<p id="msg" role="status"></p><audio id="player" controls hidden></audio>
+<a id="dl" class="btn" download="awaaz.mp3" hidden>⬇ Download MP3</a>
+</main>
+<script>
+const $=id=>document.getElementById(id);let url;
+$('text').oninput=()=>$('count').textContent=$('text').value.length+'/{{ limit }}';
+$('go').onclick=async()=>{
+ $('go').disabled=true;$('msg').textContent='Awaaz ban rahi hai...';
+ try{
+  const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('text').value,voice:$('voice').value,rate:+$('rate').value,pitch:+$('pitch').value})});
+  if(!r.ok)throw new Error((await r.json()).error);
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(await r.blob());
+  $('player').src=$('dl').href=url;$('player').hidden=$('dl').hidden=false;$('msg').textContent='Ready!';
+ }catch(e){$('msg').textContent=e.message||'Kuch galat hua.'}
+ $('go').disabled=false;
+};
+</script></html>
