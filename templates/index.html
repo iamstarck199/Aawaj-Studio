@@ -2,34 +2,47 @@
 <html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Awaaz Studio</title>
 <style>
-body{margin:0;background:#0e0c18;color:#f1eefc;font:16px system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px}
-textarea,select,button,a.btn{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:#19162a;border:1px solid #3a3458;border-radius:14px;padding:13px;margin-top:6px}
-label{display:block;margin-top:16px}input{width:100%;accent-color:#9a77ff}
-button{background:#7c4dff;font-weight:700;cursor:pointer;margin-top:20px}button:disabled{opacity:.6}
-a.btn{display:block;text-align:center;text-decoration:none}audio{width:100%;margin-top:16px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#2a1a5e,#0b0914 60%) fixed;color:#f1eefc;font:16px system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:28px 18px}h1{font-size:2.2rem;margin:0;background:linear-gradient(90deg,#b79bff,#ff8fc7);-webkit-background-clip:text;color:transparent}
+h2{font-size:1rem;margin:22px 0 8px}p{color:#aaa3c8}
+textarea{width:100%;font:inherit;color:inherit;background:#17132a;border:1px solid #3a3458;border-radius:16px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+button,a.btn{font:inherit;color:inherit;background:#17132a;border:1px solid #3a3458;border-radius:14px;padding:12px;cursor:pointer;text-decoration:none;text-align:center}
+button[aria-pressed=true]{border-color:#a57bff;background:#2c2058}
+input{width:100%;accent-color:#a57bff}
+#go{width:100%;margin-top:22px;border:0;font-weight:700;background:linear-gradient(90deg,#7c4dff,#d9468f)}#go:disabled{opacity:.6}
+audio{width:100%;margin-top:14px}.item{margin-top:14px;padding:12px;background:#17132a;border-radius:14px}a.btn{display:block;margin-top:8px}
 </style>
 <main>
-<h1>🎙️ Awaaz Studio</h1><p>Text se natural awaaz, MP3 download ke saath.</p>
-<label for="text">Text <small id="count"></small></label><textarea id="text" rows="8" maxlength="{{ limit }}" placeholder="Yahan likhiye..."></textarea>
-<label for="voice">Voice</label><select id="voice">{% for k,v in voices.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-<label for="rate">Speed</label><input id="rate" type="range" min="-50" max="50" value="-10">
-<label for="pitch">Pitch</label><input id="pitch" type="range" min="-50" max="50" value="-5">
-<button id="go">Generate voice</button>
-<p id="msg" role="status"></p><audio id="player" controls hidden></audio>
-<a id="dl" class="btn" download="awaaz.mp3" hidden>⬇ Download MP3</a>
+<h1>🎙️ Awaaz Studio</h1><p>Apni kahani likhiye, awaaz hum denge.</p>
+<textarea id="text" rows="7" maxlength="{{ limit }}" placeholder="Yahan likhiye..." aria-label="Text"></textarea>
+<small id="count">0 / {{ limit }}</small>
+<h2>Voice chuniye</h2><div class="grid" id="voices">{% for k,v in voices.items() %}<button data-v="{{ k }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ v }}</button>{% endfor %}</div>
+<h2>Style</h2><div class="grid" id="styles">
+<button data-r="-15" data-p="-10" aria-pressed="false">👻 Horror</button><button data-r="0" data-p="0" aria-pressed="true">🙂 Normal</button>
+<button data-r="-8" data-p="0" aria-pressed="false">📖 Kahani</button><button data-r="18" data-p="5" aria-pressed="false">⚡ Shorts</button></div>
+<h2>Speed</h2><input id="rate" type="range" min="-50" max="50" value="0" aria-label="Speed">
+<h2>Pitch</h2><input id="pitch" type="range" min="-50" max="50" value="0" aria-label="Pitch">
+<button id="go">✨ Generate voice</button><p id="msg" role="status"></p><div id="list"></div>
 </main>
 <script>
-const $=id=>document.getElementById(id);let url;
-$('text').oninput=()=>$('count').textContent=$('text').value.length+'/{{ limit }}';
+const $=id=>document.getElementById(id);
+function pick(group,fn){$(group).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$(group).children].forEach(x=>x.setAttribute('aria-pressed',x===b));fn&&fn(b)}}
+pick('voices');pick('styles',b=>{$('rate').value=b.dataset.r;$('pitch').value=b.dataset.p});
+$('text').oninput=()=>$('count').textContent=$('text').value.length+' / {{ limit }}';
+let n=0;
 $('go').onclick=async()=>{
+ const text=$('text').value.trim();if(!text){$('msg').textContent='Pehle kuch text likhiye.';return}
  $('go').disabled=true;$('msg').textContent='Awaaz ban rahi hai...';
  try{
-  const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('text').value,voice:$('voice').value,rate:+$('rate').value,pitch:+$('pitch').value})});
-  if(!r.ok)throw new Error((await r.json()).error);
-  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(await r.blob());
-  $('player').src=$('dl').href=url;$('player').hidden=$('dl').hidden=false;$('msg').textContent='Ready!';
- }catch(e){$('msg').textContent=e.message||'Kuch galat hua.'}
+  const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice:document.querySelector('#voices [aria-pressed=true]').dataset.v,rate:+$('rate').value,pitch:+$('pitch').value})});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Server error. Dobara try karein.');
+  const url=URL.createObjectURL(await r.blob()),d=document.createElement('div');d.className='item';
+  const t=document.createElement('div');t.textContent=(++n)+'. '+text.slice(0,60);
+  const a=document.createElement('audio');a.controls=true;a.src=url;
+  const l=document.createElement('a');l.className='btn';l.href=url;l.download='awaaz-'+n+'.mp3';l.textContent='⬇ Download MP3';
+  d.append(t,a,l);$('list').prepend(d);$('msg').textContent='Ready!';
+ }catch(e){$('msg').textContent=e.message}
  $('go').disabled=false;
 };
 </script></html>
